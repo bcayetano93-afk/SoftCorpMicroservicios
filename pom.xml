@@ -41,6 +41,7 @@
     <!-- Microservicios hijos, en orden de arranque -->
     <modules>
         <module>softcorp-config</module>
+        <module>softcorp-eureka</module>
     </modules>
     <!-- Lombok genera getters/constructores al compilar: hay que registrarlo como procesador de anotaciones -->
     <build>

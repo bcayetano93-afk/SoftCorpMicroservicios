@@ -1,0 +1,5 @@
+spring:
+  application:
+    name: softcorp-eureka          # con este nombre pide /softcorp-eureka/default al Config Server
+  config:
+    import: ${SPRING_CONFIG_IMPORT:optional:configserver:http://localhost:8888}
