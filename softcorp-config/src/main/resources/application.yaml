@@ -1,0 +1,13 @@
+server:
+  port: 8888
+
+spring:
+  application:
+    name: softcorp-config
+  profiles:
+    active: native                                   # lee archivos locales (no un repo Git)
+  cloud:
+    config:
+      server:
+        native:
+          search-locations: classpath:/configurations   # carpeta con los .yaml de cada ms

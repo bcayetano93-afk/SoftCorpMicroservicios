@@ -1,0 +1,25 @@
+# Este archivo lo reciben TODOS los microservicios (además del suyo propio)
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}   # dónde registrarse
+  instance:
+    prefer-ip-address: true      # se registra con su IP (no con el nombre del host)
+
+# La MISMA clave para todos: ms-acceso firma el token y los demás lo verifican
+jwt:
+  secret: ${TOKEN_JWT_SECRET:c29mdGNvcnAtY2xhdmUtZGUtcHJ1ZWJhcy1zb2xvLXBhcmEtZGVzYXJyb2xsby0xMjM0NTY3ODk=}
+  expiration: 3600000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+  info:
+    env:
+      enabled: true

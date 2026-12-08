@@ -1,0 +1,26 @@
+server:
+  port: 8082
+
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver          # driver de MySQL
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3307/incidencias_db}
+    username: ${SPRING_DATASOURCE_USERNAME:incidencias}
+    password: ${SPRING_DATASOURCE_PASSWORD:incidencias123}
+  sql:
+    init:
+      mode: always
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+
+springdoc:
+  swagger-ui:
+    path: /docs
+
+info:
+  app:
+    name: ms-incidencias
+    description: Microservicio de incidencias - registro, asignacion, reportes e historial
+    version: 1.0.0

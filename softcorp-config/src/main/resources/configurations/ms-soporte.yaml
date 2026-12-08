@@ -1,0 +1,27 @@
+# Configuración propia de ms-soporte (lo común está en application.yaml de esta carpeta)
+server:
+  port: 8083
+
+spring:
+  datasource:
+    driver-class-name: org.mariadb.jdbc.Driver            # driver de MariaDB
+    url: ${SPRING_DATASOURCE_URL:jdbc:mariadb://localhost:3308/soporte_db}
+    username: ${SPRING_DATASOURCE_USERNAME:soporte}
+    password: ${SPRING_DATASOURCE_PASSWORD:soporte123}
+  sql:
+    init:
+      mode: always               # ejecuta schema.sql y data.sql en cada arranque (son idempotentes)
+  jpa:
+    hibernate:
+      ddl-auto: none             # las tablas las crea schema.sql, no Hibernate
+    open-in-view: false
+
+springdoc:
+  swagger-ui:
+    path: /docs
+
+info:
+  app:
+    name: ms-soporte
+    description: Microservicio de soporte tecnico - repuestos, informes tecnicos y diccionario de fallas
+    version: 1.0.0

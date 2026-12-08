@@ -1,0 +1,26 @@
+server:
+  port: 8081
+
+spring:
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/acceso_db}
+    username: ${SPRING_DATASOURCE_USERNAME:acceso}
+    password: ${SPRING_DATASOURCE_PASSWORD:acceso123}
+  sql:
+    init:
+      mode: always               # ejecuta schema.sql y data.sql al arrancar (igual que SoftCorp)
+  jpa:
+    hibernate:
+      ddl-auto: none             # las tablas las crea nuestro schema.sql, no Hibernate
+    open-in-view: false
+
+springdoc:
+  swagger-ui:
+    path: /docs
+
+info:
+  app:
+    name: ms-acceso
+    description: Microservicio de acceso - login, usuarios, roles y modulos
+    version: 1.0.0

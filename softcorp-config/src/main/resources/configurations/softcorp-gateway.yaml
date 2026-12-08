@@ -1,0 +1,56 @@
+server:
+  port: 8080
+
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # CORS una sola vez aquí (antes estaba en el SecurityConfig del monolito)
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowed-origins: ${CORS_ALLOWED_ORIGIN:http://localhost:4200}
+                allowed-methods: GET,POST,PUT,DELETE,PATCH,OPTIONS
+                allowed-headers: "*"
+          # Se agrega a TODA petición que pase por aquí (los ms rechazarán las que no lo traigan)
+          default-filters:
+            - AddRequestHeader=X-Gateway-Request, true
+          routes:
+            # 1. Charts de soporte: ruta específica, va antes que /api/v1/dashboard/**
+            - id: soporte-dashboard
+              uri: lb://ms-soporte
+              order: -1
+              predicates:
+                - Path=/api/v1/dashboard/fallas-por-categoria,/api/v1/dashboard/repuestos-por-estado
+            # 2. Acceso: login, perfil, roles y módulos (HU01-HU03)
+            - id: acceso
+              uri: lb://ms-acceso
+              predicates:
+                - Path=/api/auth/**,/api/v1/perfil/**,/api/v1/rol/**,/api/v1/modulo/**
+            # 3. Incidencias, reportes, historial y dashboard (HU04-HU06, HU10-HU12)
+            - id: incidencias
+              uri: lb://ms-incidencias
+              predicates:
+                - Path=/api/v1/incidencias/**,/api/v1/tecnicos/**,/api/v1/reportes/**,/api/v1/equipos/**,/api/v1/dashboard/**
+            # 4. Soporte técnico (HU07-HU09)
+            - id: soporte
+              uri: lb://ms-soporte
+              predicates:
+                - Path=/api/v1/repuestos/**,/api/v1/informes-tecnicos/**,/api/v1/diccionario-fallas/**
+
+eureka:
+  client:
+    register-with-eureka: false     # el Gateway no recibe llamadas de otros ms, no necesita registrarse
+    fetch-registry: true            # pero SÍ descarga el registro para resolver lb://
+    service-url:
+      defaultZone: http://localhost:8761/eureka
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway   # publica estos endpoints por HTTP
+  endpoint:
+    gateway:
+      access: read-only                # activa el endpoint gateway solo para consultar (GET)
