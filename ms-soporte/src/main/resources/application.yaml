@@ -1,0 +1,6 @@
+spring:
+  application:
+    name: ms-soporte       # nombre en Eureka y en el Config Server; el Gateway lo busca con lb://ms-soporte
+  config:
+    # Al arrancar descarga su configuración (configurations/ms-soporte.yaml + application.yaml común)
+    import: ${SPRING_CONFIG_IMPORT:optional:configserver:http://localhost:8888}
