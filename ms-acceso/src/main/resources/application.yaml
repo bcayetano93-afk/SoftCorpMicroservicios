@@ -1,0 +1,5 @@
+spring:
+  application:
+    name: ms-acceso      # nombre en Eureka y en el Config Server; el Gateway lo busca con lb://ms-acceso
+  config:
+    import: ${SPRING_CONFIG_IMPORT:optional:configserver:http://localhost:8888}

@@ -43,6 +43,7 @@
         <module>softcorp-config</module>
         <module>softcorp-eureka</module>
         <module>softcorp-gateway</module>
+        <module>ms-acceso</module>
     </modules>
     <!-- Lombok genera getters/constructores al compilar: hay que registrarlo como procesador de anotaciones -->
     <build>
