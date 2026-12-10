@@ -1,0 +1,219 @@
+# =============================================================================
+# PostgreSQL 16 (ms-acceso)
+# =============================================================================
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pgdata-acceso-pvc
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pg-acceso
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pg-acceso
+  template:
+    metadata:
+      labels:
+        app: pg-acceso
+    spec:
+      containers:
+        - name: pg-acceso
+          image: postgres:16-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: acceso_db
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: softcorp-secrets
+                  key: PG_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: softcorp-secrets
+                  key: PG_PASS
+          volumeMounts:
+            - name: pgdata
+              mountPath: /var/lib/postgresql/data
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "acceso", "-d", "acceso_db"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        - name: pgdata
+          persistentVolumeClaim:
+            claimName: pgdata-acceso-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pg-acceso
+spec:
+  selector:
+    app: pg-acceso
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+# =============================================================================
+# MySQL 8.0 (ms-incidencias)
+# =============================================================================
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysqldata-incidencias-pvc
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql-incidencias
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mysql-incidencias
+  template:
+    metadata:
+      labels:
+        app: mysql-incidencias
+    spec:
+      containers:
+        - name: mysql-incidencias
+          image: mysql:8.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3306
+          env:
+            - name: MYSQL_DATABASE
+              value: incidencias_db
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: softcorp-secrets
+                  key: MYSQL_ROOT_PASS
+            - name: MYSQL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: softcorp-secrets
+                  key: MYSQL_USER
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: softcorp-secrets
+                  key: MYSQL_PASS
+          volumeMounts:
+            - name: mysqldata
+              mountPath: /var/lib/mysql
+          readinessProbe:
+            exec:
+              command: ["mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot123"]
+            initialDelaySeconds: 10
+            periodSeconds: 5
+      volumes:
+        - name: mysqldata
+          persistentVolumeClaim:
+            claimName: mysqldata-incidencias-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql-incidencias
+spec:
+  selector:
+    app: mysql-incidencias
+  ports:
+    - port: 3306
+      targetPort: 3306
+---
+# =============================================================================
+# MariaDB 11.4 (ms-soporte)
+# =============================================================================
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mariadbdata-soporte-pvc
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mariadb-soporte
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mariadb-soporte
+  template:
+    metadata:
+      labels:
+        app: mariadb-soporte
+    spec:
+      containers:
+        - name: mariadb-soporte
+          image: mariadb:11.4
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3306
+          env:
+            - name: MARIADB_DATABASE
+              value: soporte_db
+            - name: MARIADB_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: softcorp-secrets
+                  key: MARIADB_ROOT_PASS
+            - name: MARIADB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: softcorp-secrets
+                  key: MARIADB_USER
+            - name: MARIADB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: softcorp-secrets
+                  key: MARIADB_PASS
+          volumeMounts:
+            - name: mariadbdata
+              mountPath: /var/lib/mysql
+          readinessProbe:
+            exec:
+              command: ["mariadb-admin", "ping", "-h", "localhost", "-u", "root", "-proot123"]
+            initialDelaySeconds: 10
+            periodSeconds: 5
+      volumes:
+        - name: mariadbdata
+          persistentVolumeClaim:
+            claimName: mariadbdata-soporte-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mariadb-soporte
+spec:
+  selector:
+    app: mariadb-soporte
+  ports:
+    - port: 3306
+      targetPort: 3306

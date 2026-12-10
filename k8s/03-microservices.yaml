@@ -1,0 +1,284 @@
+# =============================================================================
+# ms-acceso (8081) -> PostgreSQL
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ms-acceso
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ms-acceso
+  template:
+    metadata:
+      labels:
+        app: ms-acceso
+    spec:
+      initContainers:
+        - name: wait-deps
+          image: alpine:latest
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              until nc -z pg-acceso 5432; do echo esperando pg-acceso...; sleep 3; done
+              until wget -q --spider http://softcorp-config:8888/ms-acceso/default; do echo esperando config...; sleep 3; done
+              until wget -q --spider http://softcorp-eureka:8761/actuator/health; do echo esperando eureka...; sleep 3; done
+      containers:
+        - name: ms-acceso
+          image: softcorp/ms-acceso:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8081
+          env:
+            - name: JAVA_TOOL_OPTIONS
+              valueFrom:
+                configMapKeyRef:
+                  name: softcorp-env
+                  key: JAVA_TOOL_OPTIONS
+            - name: SPRING_CONFIG_IMPORT
+              valueFrom:
+                configMapKeyRef:
+                  name: softcorp-env
+                  key: SPRING_CONFIG_IMPORT
+            - name: EUREKA_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: softcorp-env
+                  key: EUREKA_URL
+            - name: TOKEN_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: softcorp-secrets
+                  key: TOKEN_JWT_SECRET
+            - name: SPRING_DATASOURCE_URL
+              value: "jdbc:postgresql://pg-acceso:5432/acceso_db"
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: softcorp-secrets
+                  key: PG_USER
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: softcorp-secrets
+                  key: PG_PASS
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8081
+            failureThreshold: 40
+            periodSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8081
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8081
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ms-acceso
+spec:
+  selector:
+    app: ms-acceso
+  ports:
+    - port: 8081
+      targetPort: 8081
+---
+# =============================================================================
+# ms-incidencias (8082) -> MySQL
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ms-incidencias
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ms-incidencias
+  template:
+    metadata:
+      labels:
+        app: ms-incidencias
+    spec:
+      initContainers:
+        - name: wait-deps
+          image: alpine:latest
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              until nc -z mysql-incidencias 3306; do echo esperando mysql-incidencias...; sleep 3; done
+              until wget -q --spider http://softcorp-config:8888/ms-incidencias/default; do echo esperando config...; sleep 3; done
+              until wget -q --spider http://softcorp-eureka:8761/actuator/health; do echo esperando eureka...; sleep 3; done
+      containers:
+        - name: ms-incidencias
+          image: softcorp/ms-incidencias:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8082
+          env:
+            - name: JAVA_TOOL_OPTIONS
+              valueFrom:
+                configMapKeyRef:
+                  name: softcorp-env
+                  key: JAVA_TOOL_OPTIONS
+            - name: SPRING_CONFIG_IMPORT
+              valueFrom:
+                configMapKeyRef:
+                  name: softcorp-env
+                  key: SPRING_CONFIG_IMPORT
+            - name: EUREKA_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: softcorp-env
+                  key: EUREKA_URL
+            - name: TOKEN_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: softcorp-secrets
+                  key: TOKEN_JWT_SECRET
+            - name: SPRING_DATASOURCE_URL
+              value: "jdbc:mysql://mysql-incidencias:3306/incidencias_db"
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: softcorp-secrets
+                  key: MYSQL_USER
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: softcorp-secrets
+                  key: MYSQL_PASS
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8082
+            failureThreshold: 40
+            periodSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8082
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8082
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ms-incidencias
+spec:
+  selector:
+    app: ms-incidencias
+  ports:
+    - port: 8082
+      targetPort: 8082
+---
+# =============================================================================
+# ms-soporte (8083) -> MariaDB
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ms-soporte
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ms-soporte
+  template:
+    metadata:
+      labels:
+        app: ms-soporte
+    spec:
+      initContainers:
+        - name: wait-deps
+          image: alpine:latest
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              until nc -z mariadb-soporte 3306; do echo esperando mariadb-soporte...; sleep 3; done
+              until wget -q --spider http://softcorp-config:8888/ms-soporte/default; do echo esperando config...; sleep 3; done
+              until wget -q --spider http://softcorp-eureka:8761/actuator/health; do echo esperando eureka...; sleep 3; done
+      containers:
+        - name: ms-soporte
+          image: softcorp/ms-soporte:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8083
+          env:
+            - name: JAVA_TOOL_OPTIONS
+              valueFrom:
+                configMapKeyRef:
+                  name: softcorp-env
+                  key: JAVA_TOOL_OPTIONS
+            - name: SPRING_CONFIG_IMPORT
+              valueFrom:
+                configMapKeyRef:
+                  name: softcorp-env
+                  key: SPRING_CONFIG_IMPORT
+            - name: EUREKA_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: softcorp-env
+                  key: EUREKA_URL
+            - name: TOKEN_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: softcorp-secrets
+                  key: TOKEN_JWT_SECRET
+            - name: SPRING_DATASOURCE_URL
+              value: "jdbc:mariadb://mariadb-soporte:3306/soporte_db"
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: softcorp-secrets
+                  key: MARIADB_USER
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: softcorp-secrets
+                  key: MARIADB_PASS
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8083
+            failureThreshold: 40
+            periodSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8083
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8083
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ms-soporte
+spec:
+  selector:
+    app: ms-soporte
+  ports:
+    - port: 8083
+      targetPort: 8083
