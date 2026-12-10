@@ -44,7 +44,7 @@ eureka:
     register-with-eureka: false     # el Gateway no recibe llamadas de otros ms, no necesita registrarse
     fetch-registry: true            # pero SÍ descarga el registro para resolver lb://
     service-url:
-      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}   # inyecta la url del contenedor desde docker o kubernetes
 
 management:
   endpoints:

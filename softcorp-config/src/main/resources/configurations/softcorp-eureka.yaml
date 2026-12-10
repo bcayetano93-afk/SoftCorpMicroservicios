@@ -3,7 +3,7 @@ server:
 
 eureka:
   instance:
-    prefer-ip-address: true
+    prefer-ip-address: true       #Eureka usa la ip del contenedor y no localhost
   client:
     register-with-eureka: false   # Eureka no se registra a sí mismo
     fetch-registry: false         # ni descarga la lista de servicios
