@@ -1,0 +1,230 @@
+services:
+
+  # ===========================================================================
+  # 1. Bases de datos aisladas (una por microservicio de negocio)
+  # ===========================================================================
+  pg-acceso:
+    image: postgres:16-alpine
+    container_name: pg-acceso
+    ports:
+      - "5433:5432"
+    environment:
+      - POSTGRES_USER=acceso
+      - POSTGRES_PASSWORD=acceso123
+      - POSTGRES_DB=acceso_db
+    volumes:
+      - pgdata-acceso:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U acceso -d acceso_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mysql-incidencias:
+    image: mysql:8.0
+    container_name: mysql-incidencias
+    ports:
+      - "3307:3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=root123
+      - MYSQL_DATABASE=incidencias_db
+      - MYSQL_USER=incidencias
+      - MYSQL_PASSWORD=incidencias123
+    volumes:
+      - mysqldata-incidencias:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot123"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  mariadb-soporte:
+    image: mariadb:11.4
+    container_name: mariadb-soporte
+    ports:
+      - "3308:3306"
+    environment:
+      - MARIADB_ROOT_PASSWORD=root123
+      - MARIADB_DATABASE=soporte_db
+      - MARIADB_USER=soporte
+      - MARIADB_PASSWORD=soporte123
+    volumes:
+      - mariadbdata-soporte:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mariadb-admin", "ping", "-h", "localhost", "-u", "root", "-proot123"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  # ===========================================================================
+  # 2. Microservicios de infraestructura (Config -> Eureka -> Gateway)
+  # ===========================================================================
+  softcorp-config:
+    build:
+      context: .
+      dockerfile: softcorp-config/Dockerfile
+    image: softcorp/softcorp-config:1.0.0
+    container_name: softcorp-config
+    ports:
+      - "8888:8888"
+    environment:
+      - JAVA_TOOL_OPTIONS=-Xms64m -Xmx192m -XX:TieredStopAtLevel=1
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8888/ms-acceso/default || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 40s
+
+  softcorp-eureka:
+    build:
+      context: .
+      dockerfile: softcorp-eureka/Dockerfile
+    image: softcorp/softcorp-eureka:1.0.0
+    container_name: softcorp-eureka
+    ports:
+      - "8761:8761"
+    environment:
+      - JAVA_TOOL_OPTIONS=-Xms64m -Xmx192m -XX:TieredStopAtLevel=1
+      - SPRING_CONFIG_IMPORT=optional:configserver:http://softcorp-config:8888
+    depends_on:
+      softcorp-config:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8761/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 40s
+
+  # ===========================================================================
+  # 3. Microservicios de negocio (Acceso, Incidencias, Soporte)
+  # ===========================================================================
+  ms-acceso:
+    build:
+      context: .
+      dockerfile: ms-acceso/Dockerfile
+    image: softcorp/ms-acceso:1.0.0
+    container_name: ms-acceso
+    ports:
+      - "8081:8081"
+    environment:
+      - JAVA_TOOL_OPTIONS=-Xms64m -Xmx256m -XX:TieredStopAtLevel=1
+      - SPRING_CONFIG_IMPORT=optional:configserver:http://softcorp-config:8888
+      - EUREKA_URL=http://softcorp-eureka:8761/eureka
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://pg-acceso:5432/acceso_db
+      - SPRING_DATASOURCE_USERNAME=acceso
+      - SPRING_DATASOURCE_PASSWORD=acceso123
+      - TOKEN_JWT_SECRET=c29mdGNvcnAtY2xhdmUtZGUtcHJ1ZWJhcy1zb2xvLXBhcmEtZGVzYXJyb2xsby0xMjM0NTY3ODk=
+    depends_on:
+      pg-acceso:
+        condition: service_healthy
+      softcorp-config:
+        condition: service_healthy
+      softcorp-eureka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8081/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 120s
+
+  ms-incidencias:
+    build:
+      context: .
+      dockerfile: ms-incidencias/Dockerfile
+    image: softcorp/ms-incidencias:1.0.0
+    container_name: ms-incidencias
+    ports:
+      - "8082:8082"
+    environment:
+      - JAVA_TOOL_OPTIONS=-Xms64m -Xmx256m -XX:TieredStopAtLevel=1
+      - SPRING_CONFIG_IMPORT=optional:configserver:http://softcorp-config:8888
+      - EUREKA_URL=http://softcorp-eureka:8761/eureka
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql-incidencias:3306/incidencias_db
+      - SPRING_DATASOURCE_USERNAME=incidencias
+      - SPRING_DATASOURCE_PASSWORD=incidencias123
+      - TOKEN_JWT_SECRET=c29mdGNvcnAtY2xhdmUtZGUtcHJ1ZWJhcy1zb2xvLXBhcmEtZGVzYXJyb2xsby0xMjM0NTY3ODk=
+    depends_on:
+      mysql-incidencias:
+        condition: service_healthy
+      softcorp-config:
+        condition: service_healthy
+      softcorp-eureka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8082/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 120s
+
+  ms-soporte:
+    build:
+      context: .
+      dockerfile: ms-soporte/Dockerfile
+    image: softcorp/ms-soporte:1.0.0
+    container_name: ms-soporte
+    ports:
+      - "8083:8083"
+    environment:
+      - JAVA_TOOL_OPTIONS=-Xms64m -Xmx256m -XX:TieredStopAtLevel=1
+      - SPRING_CONFIG_IMPORT=optional:configserver:http://softcorp-config:8888
+      - EUREKA_URL=http://softcorp-eureka:8761/eureka
+      - SPRING_DATASOURCE_URL=jdbc:mariadb://mariadb-soporte:3306/soporte_db
+      - SPRING_DATASOURCE_USERNAME=soporte
+      - SPRING_DATASOURCE_PASSWORD=soporte123
+      - TOKEN_JWT_SECRET=c29mdGNvcnAtY2xhdmUtZGUtcHJ1ZWJhcy1zb2xvLXBhcmEtZGVzYXJyb2xsby0xMjM0NTY3ODk=
+    depends_on:
+      mariadb-soporte:
+        condition: service_healthy
+      softcorp-config:
+        condition: service_healthy
+      softcorp-eureka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8083/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 120s
+
+  # ===========================================================================
+  # 4. API Gateway (única puerta de entrada)
+  # ===========================================================================
+  softcorp-gateway:
+    build:
+      context: .
+      dockerfile: softcorp-gateway/Dockerfile
+    image: softcorp/softcorp-gateway:1.0.0
+    container_name: softcorp-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      - JAVA_TOOL_OPTIONS=-Xms64m -Xmx256m -XX:TieredStopAtLevel=1
+      - SPRING_CONFIG_IMPORT=optional:configserver:http://softcorp-config:8888
+      - EUREKA_URL=http://softcorp-eureka:8761/eureka
+      - CORS_ALLOWED_ORIGIN=http://localhost:4200
+    depends_on:
+      softcorp-config:
+        condition: service_healthy
+      softcorp-eureka:
+        condition: service_healthy
+      ms-acceso:
+        condition: service_healthy
+      ms-incidencias:
+        condition: service_healthy
+      ms-soporte:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8080/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 60s
+
+volumes:
+  pgdata-acceso:
+  mysqldata-incidencias:
+  mariadbdata-soporte:
